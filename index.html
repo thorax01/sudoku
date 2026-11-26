@@ -1,0 +1,790 @@
+<!doctype html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Sudoku</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#12141b">
+<style>
+  :root {
+    --bg: #f4f5f8;
+    --card: #ffffff;
+    --text: #1c1f2a;
+    --muted: #666b7a;
+    --line: #dde0e8;
+    --thick: #3a3f50;
+    --accent: #3b6fd8;
+    --accent-soft: #dbe5fa;
+    --peer: #eef1f7;
+    --same: #c9d8f7;
+    --red: #c62f3c;
+    --ok: #2e7d4f;
+    --hint: #f6e7b0;
+    --on-accent: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #12141b;
+      --card: #1c1f29;
+      --text: #e9eaf0;
+      --muted: #9a9fb0;
+      --line: #303442;
+      --thick: #8a90a5;
+      --accent: #7fa6f5;
+      --accent-soft: #2a3858;
+      --peer: #242836;
+      --same: #34466e;
+      --red: #ef6b75;
+      --ok: #6cc795;
+      --hint: #5a4a1c;
+    --on-accent: #12141b;
+    }
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 18px/1.35 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none; -webkit-user-select: none;
+  }
+  main {
+    max-width: 520px; margin: 0 auto; padding: 12px 14px 16px;
+    min-height: 100%; display: flex; flex-direction: column; gap: 10px;
+  }
+  button { font: inherit; color: inherit; cursor: pointer; }
+
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .top h1 { font-size: 1.15rem; margin: 0; font-weight: 700; }
+  .top .knappar { display: flex; gap: 6px; }
+  .pill {
+    font-size: 0.9rem; color: var(--muted);
+    background: none; border: 1px solid var(--line); border-radius: 999px;
+    padding: 4px 12px;
+  }
+  .info { display: flex; justify-content: space-between; align-items: center; font-size: 0.95rem; color: var(--muted); }
+  .info b { color: var(--text); font-weight: 600; }
+  #tid { font-variant-numeric: tabular-nums; font-weight: 700; color: var(--text); font-size: 1.05rem; }
+  #paus { background: none; border: none; padding: 0 0 0 6px; font-size: 1rem; color: var(--muted); }
+
+  /* Brädet */
+  .wrap { position: relative; }
+  #bord {
+    display: grid; grid-template-columns: repeat(9, 1fr);
+    width: 100%; aspect-ratio: 1;
+    background: var(--card);
+    border: 2px solid var(--thick); border-radius: 10px; overflow: hidden;
+  }
+  .c {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    border-right: 1px solid var(--line); border-bottom: 1px solid var(--line);
+    font-size: clamp(1.2rem, 6.4vw, 1.9rem); font-weight: 500;
+    color: var(--accent); cursor: pointer;
+  }
+  .c.col2, .c.col5 { border-right: 2px solid var(--thick); }
+  .c.col8 { border-right: none; }
+  .c.row2, .c.row5 { border-bottom: 2px solid var(--thick); }
+  .c.row8 { border-bottom: none; }
+  .c.given { color: var(--text); font-weight: 650; }
+  .c.peer { background: var(--peer); }
+  .c.same { background: var(--same); }
+  .c.sel { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+  .c.wrong { color: var(--red); }
+  .c.wrong.sel, .c.wrong.same { color: var(--red); }
+  .c.flash { animation: flash 1.4s ease-out; }
+  @keyframes flash { 0%, 40% { background: var(--hint); } 100% { } }
+  .notes {
+    position: absolute; inset: 1px; display: grid;
+    grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+    font-size: clamp(0.5rem, 2.3vw, 0.72rem); color: var(--muted); font-weight: 500;
+  }
+  .notes span { display: flex; align-items: center; justify-content: center; }
+  .notes span.hl { color: var(--accent); font-weight: 800; }
+  .slut .c { animation: vinst 0.6s ease-out backwards; }
+  @keyframes vinst { 0% { transform: scale(0.6); opacity: 0.2; } 100% { transform: none; opacity: 1; } }
+
+  #pausvy {
+    position: absolute; inset: 0; display: none;
+    align-items: center; justify-content: center; flex-direction: column; gap: 10px;
+    background: var(--card); border: 2px solid var(--thick); border-radius: 10px;
+    font-size: 1.2rem; color: var(--muted); cursor: pointer;
+  }
+  #pausvy b { font-size: 2.4rem; color: var(--text); }
+  .pausad #pausvy { display: flex; }
+
+  #tips {
+    min-height: 2.6em; font-size: 0.92rem; color: var(--muted);
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 7px 12px; display: none;
+  }
+  #tips.syns { display: block; }
+  #tips b { color: var(--text); }
+
+  /* Verktyg */
+  .verktyg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  .verktyg button {
+    background: none; border: none; padding: 4px 0;
+    display: flex; flex-direction: column; align-items: center; gap: 2px;
+    font-size: 0.78rem; color: var(--muted);
+  }
+  .verktyg .ik {
+    width: 46px; height: 46px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.35rem; background: var(--card); border: 1px solid var(--line);
+    position: relative;
+  }
+  .verktyg button.pa .ik { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .verktyg button.pa { color: var(--accent); font-weight: 700; }
+  .bricka {
+    position: absolute; top: -4px; right: -6px; min-width: 19px; height: 19px;
+    border-radius: 10px; background: var(--accent); color: var(--on-accent);
+    font-size: 0.7rem; font-weight: 700; display: flex; align-items: center; justify-content: center; padding: 0 5px;
+  }
+
+  /* Sifferknappar */
+  #siffror { display: grid; grid-template-columns: repeat(9, 1fr); gap: 4px; }
+  #siffror button {
+    background: var(--card); border: 1px solid var(--line); border-radius: 12px;
+    padding: 6px 0 4px; display: flex; flex-direction: column; align-items: center;
+    font-size: clamp(1.3rem, 6.5vw, 1.8rem); font-weight: 600; color: var(--accent);
+  }
+  #siffror button small { font-size: 0.62rem; color: var(--muted); font-weight: 500; }
+  #siffror button.klar { visibility: hidden; }
+  .noteslage #siffror button { color: var(--muted); font-weight: 400; }
+
+  /* Dialoger */
+  dialog {
+    border: 1px solid var(--line); border-radius: 18px; padding: 18px;
+    background: var(--card); color: var(--text); width: min(92vw, 420px);
+  }
+  dialog::backdrop { background: rgba(0, 0, 0, 0.45); }
+  dialog h2 { margin: 0 0 12px; font-size: 1.25rem; }
+  .val { display: flex; flex-direction: column; gap: 8px; }
+  .val button {
+    text-align: left; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 12px; padding: 10px 14px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .val button span { font-size: 0.8rem; color: var(--muted); }
+  .rad { display: flex; gap: 8px; margin-top: 14px; }
+  .rad button {
+    flex: 1; border-radius: 12px; padding: 9px; border: 1px solid var(--line); background: var(--bg);
+  }
+  .rad button.huvud { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+  .flikar { display: flex; gap: 4px; margin-bottom: 12px; }
+  .flikar button {
+    flex: 1; border: 1px solid var(--line); background: var(--bg); border-radius: 999px;
+    padding: 4px 0; font-size: 0.85rem; color: var(--muted);
+  }
+  .flikar button.pa { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+  .rutor { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .ruta { background: var(--bg); border-radius: 12px; padding: 8px 10px; }
+  .ruta b { display: block; font-size: 1.35rem; font-variant-numeric: tabular-nums; }
+  .ruta span { font-size: 0.75rem; color: var(--muted); }
+  .historik { margin-top: 14px; font-size: 0.85rem; }
+  .historik h3 { font-size: 0.9rem; margin: 0 0 6px; color: var(--muted); font-weight: 600; }
+  .historik div { display: flex; justify-content: space-between; padding: 4px 0; border-bottom: 1px solid var(--line); }
+  .historik div span:last-child { color: var(--muted); }
+  .liten { font-size: 0.78rem; color: var(--muted); margin-top: 10px; }
+  .vinsttid { font-size: 2.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
+  .rekord { text-align: center; color: var(--ok); font-weight: 700; min-height: 1.3em; }
+  .vinstinfo { text-align: center; color: var(--muted); font-size: 0.9rem; }
+  #laddar { text-align: center; color: var(--muted); padding: 8px 0; display: none; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <h1>Sudoku</h1>
+    <div class="knappar">
+      <button class="pill" id="statKnapp">Statistik</button>
+      <button class="pill" id="nyttKnapp">Nytt spel</button>
+    </div>
+  </div>
+
+  <div class="info">
+    <span><b id="nivaNamn">–</b></span>
+    <span>Fel: <b id="fel">0</b></span>
+    <span><span id="tid">0:00</span><button id="paus" aria-label="Pausa">⏸</button></span>
+  </div>
+
+  <div class="wrap" id="wrap">
+    <div id="bord"></div>
+    <div id="pausvy"><b>Pausad</b>Tryck för att fortsätta</div>
+  </div>
+  <div id="laddar">Skapar ett nytt spel …</div>
+  <div id="tips"></div>
+
+  <div class="verktyg">
+    <button id="angra"><span class="ik">↶</span>Ångra</button>
+    <button id="sudda"><span class="ik">⌫</span>Sudda</button>
+    <button id="anteckna"><span class="ik">✎</span>Anteckningar</button>
+    <button id="ledtrad"><span class="ik">💡<span class="bricka" id="ledtradAntal">0</span></span>Ledtråd</button>
+  </div>
+
+  <div id="siffror"></div>
+</main>
+
+<dialog id="nyttDialog">
+  <h2>Nytt spel</h2>
+  <div class="val" id="nivaVal"></div>
+  <div class="rad"><button id="nyttAvbryt">Avbryt</button></div>
+</dialog>
+
+<dialog id="statDialog">
+  <h2>Statistik</h2>
+  <div class="flikar" id="statFlikar"></div>
+  <div class="rutor" id="statRutor"></div>
+  <div class="historik" id="statHistorik"></div>
+  <p class="liten">Bästa tid och snittid räknas bara för spel som klarats utan ledtrådar.
+    Ett spel räknas som spelat när du har fyllt i första siffran.</p>
+  <div class="rad"><button id="statNollstall">Nollställ</button><button class="huvud" id="statStang">Stäng</button></div>
+</dialog>
+
+<dialog id="vinstDialog">
+  <h2 style="text-align:center">Klart! 🎉</h2>
+  <div class="vinsttid" id="vinstTid"></div>
+  <div class="rekord" id="vinstRekord"></div>
+  <div class="vinstinfo" id="vinstInfo"></div>
+  <div class="rad"><button id="vinstStat">Statistik</button><button class="huvud" id="vinstNytt">Nytt spel</button></div>
+</dialog>
+
+<script>
+"use strict";
+
+// ---------- Inställningar ----------
+// givna = hur många siffror som är ifyllda från start.
+// enkel = måste gå att lösa med bara "enkla" steg (en enda möjlig siffra i en
+//         ruta, eller en enda möjlig plats för en siffra i en rad/kolumn/låda).
+// klurig = får INTE gå att lösa med bara enkla steg (kräver svårare tekniker).
+var NIVAER = {
+  latt:   { namn: "Lätt",   givna: 40, enkel: true,  text: "40 siffror givna" },
+  medel:  { namn: "Medel",  givna: 33, enkel: true,  text: "33 siffror givna" },
+  svar:   { namn: "Svår",   givna: 27, enkel: false, text: "27 siffror givna" },
+  expert: { namn: "Expert", givna: 23, enkel: false, klurig: true, text: "ca 24 givna, kluriga steg" }
+};
+var NIVA_ORDNING = ["latt", "medel", "svar", "expert"];
+var SPARA_SPEL = "sudoku-spel";
+var SPARA_STAT = "sudoku-statistik";
+
+// ---------- Rutnätets geometri ----------
+var ROW = [], COL = [], BOX = [], UNITS = [], PEERS = [];
+(function () {
+  for (var i = 0; i < 81; i++) {
+    ROW[i] = Math.floor(i / 9); COL[i] = i % 9;
+    BOX[i] = Math.floor(ROW[i] / 3) * 3 + Math.floor(COL[i] / 3);
+  }
+  for (var u = 0; u < 9; u++) {
+    var r = [], c = [], b = [];
+    for (var j = 0; j < 81; j++) {
+      if (ROW[j] === u) r.push(j);
+      if (COL[j] === u) c.push(j);
+      if (BOX[j] === u) b.push(j);
+    }
+    UNITS.push(r, c, b);
+  }
+  for (var k = 0; k < 81; k++) {
+    var p = [];
+    for (var m = 0; m < 81; m++)
+      if (m !== k && (ROW[m] === ROW[k] || COL[m] === COL[k] || BOX[m] === BOX[k])) p.push(m);
+    PEERS.push(p);
+  }
+})();
+var ENHETSNAMN = ["raden", "kolumnen", "lådan"]; // UNITS[3n] rad, [3n+1] kolumn, [3n+2] låda
+
+function bit(d) { return 1 << d; }
+function antalBitar(m) { var n = 0; while (m) { m &= m - 1; n++; } return n; }
+function blanda(a) {
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+// Möjliga siffror (bitmask 1..9) för ruta i, givet rutnätet g.
+function kandidater(g, i) {
+  var anv = 0, p = PEERS[i];
+  for (var k = 0; k < p.length; k++) if (g[p[k]]) anv |= bit(g[p[k]]);
+  return 0x3FE & ~anv;
+}
+
+// ---------- Lösare (backtracking) ----------
+// Räknar lösningar upp till "grans". Med slump=true fylls ett tomt rutnät
+// slumpmässigt (används för att skapa en färdig lösning).
+function losningar(g0, grans, slump) {
+  var g = g0.slice(), rad = [0,0,0,0,0,0,0,0,0], kol = rad.slice(), lad = rad.slice();
+  for (var i = 0; i < 81; i++) if (g[i]) {
+    var b = bit(g[i]);
+    if ((rad[ROW[i]] | kol[COL[i]] | lad[BOX[i]]) & b) return { antal: 0 };
+    rad[ROW[i]] |= b; kol[COL[i]] |= b; lad[BOX[i]] |= b;
+  }
+  var antal = 0, forsta = null;
+  function steg() {
+    var basta = -1, bastaMask = 0, bastaN = 10;
+    for (var i = 0; i < 81; i++) if (!g[i]) {
+      var m = 0x3FE & ~(rad[ROW[i]] | kol[COL[i]] | lad[BOX[i]]);
+      var n = antalBitar(m);
+      if (n < bastaN) { basta = i; bastaMask = m; bastaN = n; if (n <= 1) break; }
+    }
+    if (basta < 0) { antal++; if (!forsta) forsta = g.slice(); return; }
+    if (bastaN === 0) return;
+    var ds = [];
+    for (var d = 1; d <= 9; d++) if (bastaMask & bit(d)) ds.push(d);
+    if (slump) blanda(ds);
+    for (var k = 0; k < ds.length && antal < grans; k++) {
+      var bb = bit(ds[k]);
+      g[basta] = ds[k]; rad[ROW[basta]] |= bb; kol[COL[basta]] |= bb; lad[BOX[basta]] |= bb;
+      steg();
+      g[basta] = 0; rad[ROW[basta]] &= ~bb; kol[COL[basta]] &= ~bb; lad[BOX[basta]] &= ~bb;
+    }
+  }
+  steg();
+  return { antal: antal, losning: forsta };
+}
+
+// Går rutnätet att lösa med bara enkla steg (nakna och gömda singlar)?
+function enkelLosbar(g0) {
+  var g = g0.slice();
+  for (;;) {
+    var framsteg = false, tomma = 0;
+    for (var i = 0; i < 81; i++) if (!g[i]) {
+      tomma++;
+      var m = kandidater(g, i);
+      if (m === 0) return false;
+      if (antalBitar(m) === 1) { g[i] = Math.log2(m); framsteg = true; }
+    }
+    if (!tomma) return true;
+    if (framsteg) continue;
+    for (var u = 0; u < 27 && !framsteg; u++) {
+      for (var d = 1; d <= 9 && !framsteg; d++) {
+        var plats = -1, n = 0, finns = false;
+        for (var k = 0; k < 9; k++) {
+          var c = UNITS[u][k];
+          if (g[c] === d) { finns = true; break; }
+          if (!g[c] && (kandidater(g, c) & bit(d))) { n++; plats = c; }
+        }
+        if (!finns && n === 1) { g[plats] = d; framsteg = true; }
+      }
+    }
+    if (!framsteg) return false;
+  }
+}
+
+// ---------- Skapa ett spel ----------
+function skapaSpel(nivaNyckel) {
+  var niva = NIVAER[nivaNyckel];
+  var basta = null;
+  for (var forsok = 0; forsok < 30; forsok++) {
+    var losning = losningar(new Array(81).fill(0), 1, true).losning;
+    var g = losning.slice(), givna = 81;
+    var ordning = blanda(Array.from({ length: 81 }, function (_, i) { return i; }));
+    for (var k = 0; k < 81 && givna > niva.givna; k++) {
+      var i = ordning[k], v = g[i];
+      g[i] = 0;
+      if (losningar(g, 2, false).antal !== 1 || (niva.enkel && !enkelLosbar(g))) g[i] = v;
+      else givna--;
+    }
+    var kandidat = { gata: g, losning: losning, givna: givna };
+    if (niva.klurig && enkelLosbar(g)) { if (!basta) basta = kandidat; continue; }
+    return kandidat;
+  }
+  return basta;
+}
+
+// ---------- Tillstånd ----------
+var spel = null;      // { niva, gata[81], losning[81], varden[81], anteckningar[81], tid, fel, ledtradar, klart, raknat, start }
+var historia = [];    // ångra-steg: listor av { i, v, a }
+var vald = -1;
+var noteslage = false;
+var pausad = false;
+var senastTick = 0;
+
+var $ = function (id) { return document.getElementById(id); };
+var bord = $("bord"), celler = [];
+
+function sparaSpel() {
+  if (spel) localStorage.setItem(SPARA_SPEL, JSON.stringify(spel));
+}
+
+function laddaStat() {
+  var s = null;
+  try { s = JSON.parse(localStorage.getItem(SPARA_STAT)); } catch (e) {}
+  if (!s) s = { nivaer: {}, historik: [] };
+  NIVA_ORDNING.forEach(function (n) {
+    if (!s.nivaer[n]) s.nivaer[n] = { spelade: 0, vunna: 0, basta: null, summaTid: 0, antalTid: 0, svit: 0, bastaSvit: 0 };
+  });
+  return s;
+}
+function sparaStat(s) { localStorage.setItem(SPARA_STAT, JSON.stringify(s)); }
+
+function formatTid(ms) {
+  var s = Math.floor(ms / 1000), h = Math.floor(s / 3600), m = Math.floor(s / 60) % 60;
+  s = s % 60;
+  return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(s).padStart(2, "0");
+}
+
+// ---------- Bygg gränssnittet ----------
+for (var i = 0; i < 81; i++) {
+  var c = document.createElement("div");
+  c.className = "c row" + ROW[i] + " col" + COL[i];
+  c.dataset.i = i;
+  bord.appendChild(c);
+  celler.push(c);
+}
+bord.addEventListener("pointerdown", function (e) {
+  var c = e.target.closest(".c");
+  if (c) { vald = +c.dataset.i; rita(); }
+});
+
+var siffror = $("siffror"), siffKnappar = [];
+for (var d = 1; d <= 9; d++) {
+  var b = document.createElement("button");
+  b.innerHTML = d + "<small></small>";
+  b.dataset.d = d;
+  b.addEventListener("click", function () { skriv(+this.dataset.d); });
+  siffror.appendChild(b);
+  siffKnappar[d] = b;
+}
+
+// ---------- Rita ----------
+function rita() {
+  if (!spel) return;
+  var valtVarde = vald >= 0 ? spel.varden[vald] : 0;
+  var korrekt = [0,0,0,0,0,0,0,0,0,0];
+  for (var i = 0; i < 81; i++) {
+    var c = celler[i], v = spel.varden[i], cls = "c row" + ROW[i] + " col" + COL[i];
+    if (spel.gata[i]) cls += " given";
+    if (v && v !== spel.losning[i]) cls += " wrong";
+    if (v && v === spel.losning[i]) korrekt[v]++;
+    if (vald >= 0) {
+      if (i === vald) cls += " sel";
+      else if (valtVarde && v === valtVarde) cls += " same";
+      else if (ROW[i] === ROW[vald] || COL[i] === COL[vald] || BOX[i] === BOX[vald]) cls += " peer";
+    }
+    if (c.classList.contains("flash")) cls += " flash";
+    c.className = cls;
+    if (v) {
+      c.textContent = v;
+    } else if (spel.anteckningar[i]) {
+      var html = '<div class="notes">';
+      for (var d = 1; d <= 9; d++)
+        html += "<span" + (valtVarde === d && spel.anteckningar[i] & bit(d) ? ' class="hl"' : "") + ">" +
+                (spel.anteckningar[i] & bit(d) ? d : "") + "</span>";
+      c.innerHTML = html + "</div>";
+    } else c.textContent = "";
+  }
+  for (var d2 = 1; d2 <= 9; d2++) {
+    var kvar = 9 - korrekt[d2];
+    siffKnappar[d2].classList.toggle("klar", kvar <= 0);
+    siffKnappar[d2].querySelector("small").textContent = kvar;
+  }
+  $("fel").textContent = spel.fel;
+  $("nivaNamn").textContent = NIVAER[spel.niva].namn;
+  $("ledtradAntal").textContent = spel.ledtradar;
+  $("ledtradAntal").style.display = spel.ledtradar ? "" : "none";
+  $("anteckna").classList.toggle("pa", noteslage);
+  document.body.classList.toggle("noteslage", noteslage);
+  $("wrap").classList.toggle("pausad", pausad && !spel.klart);
+  $("paus").textContent = pausad ? "▶" : "⏸";
+  $("tid").textContent = formatTid(spel.tid);
+}
+
+function visaTips(html) {
+  var t = $("tips");
+  if (!html) { t.classList.remove("syns"); return; }
+  t.innerHTML = html; t.classList.add("syns");
+}
+
+function blinka(i) {
+  var c = celler[i];
+  c.classList.remove("flash"); void c.offsetWidth; c.classList.add("flash");
+  setTimeout(function () { c.classList.remove("flash"); }, 1500);
+}
+
+// ---------- Spelets regler ----------
+function kanAndra() { return spel && !spel.klart && !pausad && vald >= 0 && !spel.gata[vald]; }
+
+function forstaDrag() {
+  if (spel.raknat) return;
+  spel.raknat = true;
+  var s = laddaStat();
+  s.nivaer[spel.niva].spelade++;
+  sparaStat(s);
+}
+
+function skriv(d) {
+  if (!kanAndra()) return;
+  var i = vald, andringar = [];
+  var spara = function (j) { andringar.push({ i: j, v: spel.varden[j], a: spel.anteckningar[j] }); };
+  if (noteslage) {
+    if (spel.varden[i]) return;
+    spara(i);
+    spel.anteckningar[i] ^= bit(d);
+  } else {
+    if (spel.varden[i] === d) return;
+    spara(i);
+    spel.varden[i] = d;
+    spel.anteckningar[i] = 0;
+    if (d === spel.losning[i]) {
+      PEERS[i].forEach(function (p) {
+        if (spel.anteckningar[p] & bit(d)) { spara(p); spel.anteckningar[p] &= ~bit(d); }
+      });
+    } else spel.fel++;
+    forstaDrag();
+  }
+  historia.push(andringar);
+  visaTips(null);
+  kollaVinst();
+  sparaSpel();
+  rita();
+}
+
+function sudda() {
+  if (!kanAndra()) return;
+  var i = vald;
+  if (!spel.varden[i] && !spel.anteckningar[i]) return;
+  historia.push([{ i: i, v: spel.varden[i], a: spel.anteckningar[i] }]);
+  spel.varden[i] = 0; spel.anteckningar[i] = 0;
+  sparaSpel(); rita();
+}
+
+function angra() {
+  if (!spel || spel.klart || pausad || !historia.length) return;
+  var steg = historia.pop();
+  for (var k = steg.length - 1; k >= 0; k--) {
+    spel.varden[steg[k].i] = steg[k].v;
+    spel.anteckningar[steg[k].i] = steg[k].a;
+  }
+  vald = steg[0].i;
+  visaTips(null);
+  sparaSpel(); rita();
+}
+
+// ---------- Ledtrådar ----------
+// 1. Finns det en felaktig siffra pekas den ut.
+// 2. Annars letas en ruta där bara en siffra är möjlig (först den valda rutan).
+// 3. Annars en siffra som bara får plats på ett ställe i en rad/kolumn/låda.
+// 4. Annars avslöjas rätt siffra i den valda (eller en slumpvis) ruta.
+function ledtrad() {
+  if (!spel || spel.klart || pausad) return;
+  var g = spel.varden, i, d;
+
+  for (i = 0; i < 81; i++) if (g[i] && g[i] !== spel.losning[i]) {
+    spel.ledtradar++;
+    vald = i; blinka(i);
+    visaTips("<b>Här är det fel.</b> " + g[i] + " ska inte stå i den markerade rutan – sudda och försök igen.");
+    sparaSpel(); rita(); return;
+  }
+
+  var ordning = [];
+  if (vald >= 0 && !g[vald]) ordning.push(vald);
+  blanda(Array.from({ length: 81 }, function (_, k) { return k; })).forEach(function (k) { if (k !== vald) ordning.push(k); });
+
+  for (var n = 0; n < ordning.length; n++) {
+    i = ordning[n];
+    if (g[i]) continue;
+    var m = kandidater(g, i);
+    if (antalBitar(m) === 1) {
+      d = Math.log2(m);
+      return lagg(i, d, "<b>Bara " + d + " är möjlig här.</b> Alla andra siffror finns redan i samma rad, kolumn eller låda.");
+    }
+  }
+
+  var enheter = blanda(Array.from({ length: 27 }, function (_, k) { return k; }));
+  for (var e = 0; e < 27; e++) {
+    var u = enheter[e];
+    for (d = 1; d <= 9; d++) {
+      var plats = -1, antal = 0, finns = false;
+      for (var k = 0; k < 9; k++) {
+        var c = UNITS[u][k];
+        if (g[c] === d) { finns = true; break; }
+        if (!g[c] && (kandidater(g, c) & bit(d))) { antal++; plats = c; }
+      }
+      if (!finns && antal === 1)
+        return lagg(plats, d, "<b>" + d + " får bara plats här i " + ENHETSNAMN[u % 3] + ".</b> På alla andra tomma platser i " +
+                    ENHETSNAMN[u % 3] + " krockar " + d + " med en annan siffra.");
+    }
+  }
+
+  i = vald >= 0 && !g[vald] ? vald : ordning.find(function (k) { return !g[k]; });
+  if (i === undefined) return;
+  lagg(i, spel.losning[i], "<b>Inget enkelt steg just nu</b>, så här är rätt siffra: " + spel.losning[i] + ".");
+}
+
+function lagg(i, d, text) {
+  var andringar = [{ i: i, v: spel.varden[i], a: spel.anteckningar[i] }];
+  spel.varden[i] = d; spel.anteckningar[i] = 0;
+  PEERS[i].forEach(function (p) {
+    if (spel.anteckningar[p] & bit(d)) { andringar.push({ i: p, v: spel.varden[p], a: spel.anteckningar[p] }); spel.anteckningar[p] &= ~bit(d); }
+  });
+  historia.push(andringar);
+  spel.ledtradar++;
+  forstaDrag();
+  vald = i; blinka(i);
+  visaTips(text);
+  kollaVinst();
+  sparaSpel(); rita();
+}
+
+// ---------- Vinst ----------
+function kollaVinst() {
+  for (var i = 0; i < 81; i++) if (spel.varden[i] !== spel.losning[i]) return;
+  spel.klart = true;
+  var s = laddaStat(), n = s.nivaer[spel.niva], rekord = false;
+  n.vunna++;
+  n.svit++; n.bastaSvit = Math.max(n.bastaSvit, n.svit);
+  if (!spel.ledtradar) {
+    if (n.basta === null || spel.tid < n.basta) { rekord = n.basta !== null; n.basta = spel.tid; }
+    n.summaTid += spel.tid; n.antalTid++;
+  }
+  s.historik.unshift({ niva: spel.niva, tid: spel.tid, fel: spel.fel, ledtradar: spel.ledtradar, datum: Date.now() });
+  s.historik = s.historik.slice(0, 15);
+  sparaStat(s);
+
+  vald = -1; visaTips(null);
+  bord.classList.add("slut");
+  celler.forEach(function (c, i) { c.style.animationDelay = ((ROW[i] + COL[i]) * 40) + "ms"; });
+  setTimeout(function () {
+    $("vinstTid").textContent = formatTid(spel.tid);
+    $("vinstRekord").textContent = rekord ? "Nytt rekord på " + NIVAER[spel.niva].namn.toLowerCase() + "!" : "";
+    $("vinstInfo").textContent = NIVAER[spel.niva].namn + " · " + spel.fel + " fel · " +
+      (spel.ledtradar ? spel.ledtradar + (spel.ledtradar === 1 ? " ledtråd" : " ledtrådar") : "inga ledtrådar");
+    $("vinstDialog").showModal();
+  }, 900);
+}
+
+// ---------- Nytt spel ----------
+function nyttSpel(niva) {
+  // Ett påbörjat men oavslutat spel bryter vinstsviten.
+  if (spel && spel.raknat && !spel.klart) {
+    var s = laddaStat(); s.nivaer[spel.niva].svit = 0; sparaStat(s);
+  }
+  $("laddar").style.display = "block";
+  setTimeout(function () {
+    var p = skapaSpel(niva);
+    spel = {
+      niva: niva, gata: p.gata, losning: p.losning, varden: p.gata.slice(),
+      anteckningar: new Array(81).fill(0), tid: 0, fel: 0, ledtradar: 0, klart: false, raknat: false
+    };
+    historia = []; vald = -1; noteslage = false; pausad = false;
+    bord.classList.remove("slut");
+    celler.forEach(function (c) { c.style.animationDelay = ""; });
+    $("laddar").style.display = "none";
+    visaTips(null);
+    localStorage.setItem("sudoku-senaste-niva", niva);
+    sparaSpel(); rita();
+  }, 30);
+}
+
+var nivaVal = $("nivaVal");
+NIVA_ORDNING.forEach(function (n) {
+  var b = document.createElement("button");
+  b.innerHTML = "<b>" + NIVAER[n].namn + "</b><span>" + NIVAER[n].text + "</span>";
+  b.addEventListener("click", function () { $("nyttDialog").close(); nyttSpel(n); });
+  nivaVal.appendChild(b);
+});
+$("nyttKnapp").addEventListener("click", function () { $("nyttDialog").showModal(); });
+$("nyttAvbryt").addEventListener("click", function () { $("nyttDialog").close(); });
+
+// ---------- Statistik ----------
+var statFlik = "latt";
+function visaStat() {
+  var s = laddaStat(), n = s.nivaer[statFlik];
+  $("statFlikar").innerHTML = "";
+  NIVA_ORDNING.forEach(function (k) {
+    var b = document.createElement("button");
+    b.textContent = NIVAER[k].namn;
+    if (k === statFlik) b.className = "pa";
+    b.addEventListener("click", function () { statFlik = k; visaStat(); });
+    $("statFlikar").appendChild(b);
+  });
+  var rutor = [
+    [n.spelade, "Spelade"],
+    [n.vunna, "Klarade"],
+    [n.spelade ? Math.round(100 * n.vunna / n.spelade) + " %" : "–", "Andel klarade"],
+    [n.basta !== null ? formatTid(n.basta) : "–", "Bästa tid"],
+    [n.antalTid ? formatTid(n.summaTid / n.antalTid) : "–", "Snittid"],
+    [n.svit + " / " + n.bastaSvit, "Svit nu / bästa"]
+  ];
+  $("statRutor").innerHTML = rutor.map(function (r) { return '<div class="ruta"><b>' + r[0] + "</b><span>" + r[1] + "</span></div>"; }).join("");
+  var h = s.historik;
+  $("statHistorik").innerHTML = h.length ? "<h3>Senast klarade</h3>" + h.map(function (x) {
+    var dt = new Date(x.datum);
+    return "<div><span>" + dt.toLocaleDateString("sv-SE", { day: "numeric", month: "short" }) + " · " + NIVAER[x.niva].namn +
+      "</span><span>" + formatTid(x.tid) + (x.ledtradar ? " · " + x.ledtradar + " 💡" : "") + (x.fel ? " · " + x.fel + " fel" : "") + "</span></div>";
+  }).join("") : "";
+  if (!$("statDialog").open) $("statDialog").showModal();
+}
+$("statKnapp").addEventListener("click", function () { statFlik = spel ? spel.niva : "latt"; visaStat(); });
+$("statStang").addEventListener("click", function () { $("statDialog").close(); });
+$("statNollstall").addEventListener("click", function () {
+  if (confirm("Nollställa all statistik? Det går inte att ångra.")) { localStorage.removeItem(SPARA_STAT); visaStat(); }
+});
+$("vinstNytt").addEventListener("click", function () { $("vinstDialog").close(); $("nyttDialog").showModal(); });
+$("vinstStat").addEventListener("click", function () { $("vinstDialog").close(); statFlik = spel.niva; visaStat(); });
+
+// ---------- Verktyg ----------
+$("angra").addEventListener("click", angra);
+$("sudda").addEventListener("click", sudda);
+$("anteckna").addEventListener("click", function () { noteslage = !noteslage; rita(); });
+$("ledtrad").addEventListener("click", ledtrad);
+
+function vaxlaPaus(p) {
+  if (!spel || spel.klart) return;
+  pausad = p === undefined ? !pausad : p;
+  sparaSpel(); rita();
+}
+$("paus").addEventListener("click", function () { vaxlaPaus(); });
+$("pausvy").addEventListener("click", function () { vaxlaPaus(false); });
+document.addEventListener("visibilitychange", function () { if (document.hidden) vaxlaPaus(true); });
+
+document.addEventListener("keydown", function (e) {
+  if (document.querySelector("dialog[open]")) return;
+  var k = e.key;
+  if (k >= "1" && k <= "9") skriv(+k);
+  else if (k === "Backspace" || k === "Delete" || k === "0") sudda();
+  else if ((e.ctrlKey || e.metaKey) && k.toLowerCase() === "z") { e.preventDefault(); angra(); }
+  else if (k.toLowerCase() === "n") { noteslage = !noteslage; rita(); }
+  else if (k.toLowerCase() === "h") ledtrad();
+  else if (k === " ") { e.preventDefault(); vaxlaPaus(); }
+  else if (k.indexOf("Arrow") === 0) {
+    e.preventDefault();
+    if (vald < 0) vald = 40;
+    else {
+      var r = ROW[vald], c = COL[vald];
+      if (k === "ArrowUp") r = (r + 8) % 9;
+      if (k === "ArrowDown") r = (r + 1) % 9;
+      if (k === "ArrowLeft") c = (c + 8) % 9;
+      if (k === "ArrowRight") c = (c + 1) % 9;
+      vald = r * 9 + c;
+    }
+    rita();
+  }
+});
+
+// ---------- Klockan ----------
+setInterval(function () {
+  var nu = Date.now();
+  if (spel && !spel.klart && !pausad && !document.hidden && senastTick) {
+    spel.tid += nu - senastTick;
+    $("tid").textContent = formatTid(spel.tid);
+    if (Math.floor(spel.tid / 5000) !== Math.floor((spel.tid - (nu - senastTick)) / 5000)) sparaSpel();
+  }
+  senastTick = nu;
+}, 250);
+
+// ---------- Start ----------
+(function () {
+  var sparat = null;
+  try { sparat = JSON.parse(localStorage.getItem(SPARA_SPEL)); } catch (e) {}
+  if (sparat && !sparat.klart && sparat.losning) { spel = sparat; rita(); }
+  else nyttSpel(localStorage.getItem("sudoku-senaste-niva") || "medel");
+})();
+
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
