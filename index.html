@@ -8,8 +8,18 @@
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <meta name="theme-color" content="#12141b">
+<script>
+  // Väljer tema innan sidan ritas ("auto" = följ telefonens ljusa/mörka läge).
+  function verkligtTema(t) {
+    if (!t || t === "auto") return matchMedia("(prefers-color-scheme: dark)").matches ? "morkt" : "ljust";
+    return t;
+  }
+  document.documentElement.dataset.tema = verkligtTema(localStorage.getItem("sudoku-tema"));
+</script>
 <style>
-  :root {
+  /* Teman: varje tema är en uppsättning färger. Lägg till fler här och i TEMAN i skriptet. */
+  :root, [data-tema="ljust"] {
+    color-scheme: light;
     --bg: #f4f5f8;
     --card: #ffffff;
     --text: #1c1f2a;
@@ -25,23 +35,124 @@
     --hint: #f6e7b0;
     --on-accent: #ffffff;
   }
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --bg: #12141b;
-      --card: #1c1f29;
-      --text: #e9eaf0;
-      --muted: #9a9fb0;
-      --line: #303442;
-      --thick: #8a90a5;
-      --accent: #7fa6f5;
-      --accent-soft: #2a3858;
-      --peer: #242836;
-      --same: #34466e;
-      --red: #ef6b75;
-      --ok: #6cc795;
-      --hint: #5a4a1c;
+  [data-tema="morkt"] {
+    color-scheme: dark;
+    --bg: #12141b;
+    --card: #1c1f29;
+    --text: #e9eaf0;
+    --muted: #9a9fb0;
+    --line: #303442;
+    --thick: #8a90a5;
+    --accent: #7fa6f5;
+    --accent-soft: #2a3858;
+    --peer: #242836;
+    --same: #34466e;
+    --red: #ef6b75;
+    --ok: #6cc795;
+    --hint: #5a4a1c;
     --on-accent: #12141b;
-    }
+  }
+  [data-tema="papper"] {
+    color-scheme: light;
+    --bg: #efe6d6;
+    --card: #fbf6ec;
+    --text: #3a2e22;
+    --muted: #7d6d5a;
+    --line: #ddd0bb;
+    --thick: #6b5a45;
+    --accent: #a4532c;
+    --accent-soft: #f1dccb;
+    --peer: #f3eadb;
+    --same: #ebcdb6;
+    --red: #b3261e;
+    --ok: #4f7a2f;
+    --hint: #f4dc8e;
+    --on-accent: #ffffff;
+  }
+  [data-tema="hav"] {
+    color-scheme: light;
+    --bg: #e3eef6;
+    --card: #fbfdff;
+    --text: #13304a;
+    --muted: #5a7489;
+    --line: #cddde9;
+    --thick: #2e5878;
+    --accent: #1f74b8;
+    --accent-soft: #d3e6f6;
+    --peer: #edf4fa;
+    --same: #bcd9f1;
+    --red: #c62f3c;
+    --ok: #2e7d4f;
+    --hint: #f6e7b0;
+    --on-accent: #ffffff;
+  }
+  [data-tema="rosa"] {
+    color-scheme: light;
+    --bg: #f8e9ee;
+    --card: #fffafc;
+    --text: #3d1f2b;
+    --muted: #8a6573;
+    --line: #ecd3dc;
+    --thick: #7a4459;
+    --accent: #c2457a;
+    --accent-soft: #f6d6e3;
+    --peer: #fbf0f4;
+    --same: #f0c3d6;
+    --red: #b3261e;
+    --ok: #2e7d4f;
+    --hint: #f6e7b0;
+    --on-accent: #ffffff;
+  }
+  [data-tema="skog"] {
+    color-scheme: dark;
+    --bg: #111a15;
+    --card: #18241d;
+    --text: #e2eee6;
+    --muted: #93a99b;
+    --line: #2a3a31;
+    --thick: #7f9a88;
+    --accent: #74cf98;
+    --accent-soft: #24402f;
+    --peer: #1f2d25;
+    --same: #2f5a40;
+    --red: #ef6b75;
+    --ok: #9be0b4;
+    --hint: #5a4a1c;
+    --on-accent: #0f1a13;
+  }
+  [data-tema="lavendel"] {
+    color-scheme: dark;
+    --bg: #17141f;
+    --card: #211d2d;
+    --text: #ebe7f5;
+    --muted: #a49cb8;
+    --line: #342e45;
+    --thick: #8c83a6;
+    --accent: #b69cff;
+    --accent-soft: #352c55;
+    --peer: #29243a;
+    --same: #44386f;
+    --red: #ff7a85;
+    --ok: #6cc795;
+    --hint: #5a4a1c;
+    --on-accent: #17141f;
+  }
+  [data-tema="kontrast"] {
+    color-scheme: dark;
+    --bg: #000000;
+    --card: #000000;
+    --text: #ffffff;
+    --muted: #d0d0d0;
+    --line: #6a6a6a;
+    --thick: #ffffff;
+    --accent: #ffd60a;
+    --accent-soft: #3a3200;
+    --peer: #1c1c1c;
+    --same: #4a4000;
+    --red: #ff5c5c;
+    --ok: #5cff8a;
+    --hint: #6b5a00;
+    --on-accent: #000000;
   }
   * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; }
@@ -192,6 +303,26 @@
   .vinsttid { font-size: 2.6rem; font-weight: 800; text-align: center; font-variant-numeric: tabular-nums; }
   .rekord { text-align: center; color: var(--ok); font-weight: 700; min-height: 1.3em; }
   .vinstinfo { text-align: center; color: var(--muted); font-size: 0.9rem; }
+  .teman { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .teman button {
+    background: none; border: none; padding: 0; font-size: 0.8rem; color: var(--muted);
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .prov {
+    width: 100%; aspect-ratio: 1.3; border-radius: 12px; background: var(--bg);
+    border: 1px solid var(--line); display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 0 2px transparent;
+  }
+  .teman button.pa { color: var(--text); font-weight: 700; --ring: var(--accent); }
+  .teman button.pa .prov { box-shadow: 0 0 0 3px var(--ring); }
+  .kort {
+    width: 58%; aspect-ratio: 1; background: var(--card); border: 2px solid var(--thick); border-radius: 6px;
+    display: grid; grid-template-columns: 1fr 1fr; align-items: center; justify-items: center;
+    font-size: 1.05rem; font-weight: 700;
+  }
+  .kort b { color: var(--text); }
+  .kort em { font-style: normal; color: var(--accent); font-weight: 500; }
+  .kort i { grid-column: span 2; width: 70%; height: 30%; border-radius: 3px; background: var(--same); }
   #laddar { text-align: center; color: var(--muted); padding: 8px 0; display: none; }
 </style>
 </head>
@@ -200,6 +331,7 @@
   <div class="top">
     <h1>Sudoku</h1>
     <div class="knappar">
+      <button class="pill" id="temaKnapp" aria-label="Tema">🎨</button>
       <button class="pill" id="statKnapp">Statistik</button>
       <button class="pill" id="nyttKnapp">Nytt spel</button>
     </div>
@@ -242,6 +374,12 @@
   <p class="liten">Bästa tid och snittid räknas bara för spel som klarats utan ledtrådar.
     Ett spel räknas som spelat när du har fyllt i första siffran.</p>
   <div class="rad"><button id="statNollstall">Nollställ</button><button class="huvud" id="statStang">Stäng</button></div>
+</dialog>
+
+<dialog id="temaDialog">
+  <h2>Tema</h2>
+  <div class="teman" id="temaVal"></div>
+  <div class="rad"><button class="huvud" id="temaStang">Klar</button></div>
 </dialog>
 
 <dialog id="vinstDialog">
@@ -725,6 +863,41 @@ $("statNollstall").addEventListener("click", function () {
 });
 $("vinstNytt").addEventListener("click", function () { $("vinstDialog").close(); $("nyttDialog").showModal(); });
 $("vinstStat").addEventListener("click", function () { $("vinstDialog").close(); statFlik = spel.niva; visaStat(); });
+
+// ---------- Tema ----------
+var TEMAN = [
+  ["auto", "Följ telefonen"], ["ljust", "Ljust"], ["morkt", "Mörkt"],
+  ["papper", "Papper"], ["hav", "Hav"], ["rosa", "Rosa"],
+  ["skog", "Skog"], ["lavendel", "Lavendel"], ["kontrast", "Hög kontrast"]
+];
+function sattTema(t) {
+  localStorage.setItem("sudoku-tema", t);
+  document.documentElement.dataset.tema = verkligtTema(t);
+  // Färgen på telefonens statusrad följer bakgrunden
+  var bg = getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+  document.querySelector('meta[name="theme-color"]').content = bg;
+  ritaTemaVal();
+}
+function ritaTemaVal() {
+  var valt = localStorage.getItem("sudoku-tema") || "auto";
+  $("temaVal").innerHTML = TEMAN.map(function (t) {
+    // Varje provruta får sitt eget data-tema och visar därför temats egna färger
+    var prov = t[0] === "auto"
+      ? '<span class="prov" style="background:linear-gradient(135deg,#f4f5f8 50%,#12141b 50%)"><span class="kort" data-tema="' + verkligtTema("auto") + '"><b>5</b><em>3</em><i></i></span></span>'
+      : '<span class="prov" data-tema="' + t[0] + '"><span class="kort"><b>5</b><em>3</em><i></i></span></span>';
+    return '<button data-val="' + t[0] + '"' + (t[0] === valt ? ' class="pa"' : "") + ">" + prov + t[1] + "</button>";
+  }).join("");
+}
+$("temaVal").addEventListener("click", function (e) {
+  var b = e.target.closest("button");
+  if (b) sattTema(b.dataset.val);
+});
+$("temaKnapp").addEventListener("click", function () { ritaTemaVal(); $("temaDialog").showModal(); });
+$("temaStang").addEventListener("click", function () { $("temaDialog").close(); });
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", function () {
+  if ((localStorage.getItem("sudoku-tema") || "auto") === "auto") sattTema("auto");
+});
+sattTema(localStorage.getItem("sudoku-tema") || "auto");
 
 // ---------- Verktyg ----------
 $("angra").addEventListener("click", angra);

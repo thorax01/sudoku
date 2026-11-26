@@ -10,11 +10,14 @@ Android/iPhone-app (PWA) med Sudoku. Fungerar utan uppkoppling.
 - Ledtrådar som förklarar varför en siffra ska stå där den står.
 - Statistik per svårighetsgrad: spelade, klarade, bästa tid, snittid, svit,
   samt de senast klarade spelen.
-- Pågående spel och statistik sparas i telefonen (localStorage).
+- Nio teman (🎨): Följ telefonen, Ljust, Mörkt, Papper, Hav, Rosa, Skog,
+  Lavendel och Hög kontrast.
+- Pågående spel, tema och statistik sparas i telefonen (localStorage).
 
 Filer:
 
-- `index.html` – appen; svårighetsgraderna (`NIVAER`) ställs in överst i skriptet
+- `index.html` – appen; svårighetsgraderna (`NIVAER`) ställs in överst i skriptet,
+  temafärgerna överst i CSS:en (lägg till nya teman där och i `TEMAN`)
 - `scripts/ikoner.py` – ritar ikonerna (`python scripts/ikoner.py`)
 
 På datorn går det också att spela med tangentbordet: piltangenter, 1–9,
